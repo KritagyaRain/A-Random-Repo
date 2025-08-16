@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The Joke Dispenser 3000™</title>
+<style>
+  :root { --pad: 14px; --radius: 16px; --shadow: 0 10px 30px rgba(0,0,0,.08); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    background: radial-gradient(1200px 800px at 20% -20%, #fff 0, #f7f7ff 40%, #f0f4ff 100%);
+    min-height: 100vh; display: grid; place-items: center;
+  }
+  .app {
+    width: min(900px, 92vw); background: #fff; border-radius: 24px; box-shadow: var(--shadow);
+    padding: clamp(16px, 3vw, 28px);
+  }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .emoji { font-size: 2rem; display: inline-block; animation: wobble 2.2s ease-in-out infinite; transform-origin: 60% 60%; }
+  @keyframes wobble {
+    0%,100%{ transform: rotate(0deg) }
+    25%{ transform: rotate(8deg) }
+    50%{ transform: rotate(-6deg) }
+    75%{ transform: rotate(4deg) }
+  }
+  h1 { margin: 0; font-size: clamp(1.2rem, 4.4vw, 2rem); }
+  p.sub { margin: 6px 0 18px; color: #555; }
+  .card {
+    background: #f8fafc; border: 1px solid #e6ecf5; border-radius: var(--radius); padding: var(--pad);
+  }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 6px; }
+  button {
+    border: none; border-radius: 12px; padding: 12px 16px; cursor: pointer; font-weight: 600;
+    box-shadow: 0 6px 16px rgba(0,0,0,.06); transition: transform .06s ease, box-shadow .2s ease, filter .2s ease;
+  }
+  button:active { transform: translateY(1px) scale(.99); }
+  .primary { background: #4f46e5; color: #fff; }
+  .ghost { background: #fff; border: 1px dashed #c7cff5; }
+  .danger { background: #ef4444; color: #fff; }
+  .display {
+    min-height: 90px; display: grid; place-items: center; text-align: center;
+    font-size: clamp(1rem, 3.2vw, 1.2rem); padding: 12px; border-radius: 12px; background: #fff;
+    border: 1px solid #e9eef6; margin-top: 10px;
+  }
+  .meter {
+    height: 10px; background: #eef2ff; border-radius: 999px; overflow: hidden; margin: 14px 0 4px;
+  }
+  .meter > div { height: 100%; width: 0%; background: linear-gradient(90deg,#22c55e,#16a34a,#84cc16); transition: width .6s ease; }
+  .footer { display: flex; gap: 8px; align-items: center; color: #666; font-size: .9rem; margin-top: 10px;}
+  .chip { background: #eef2ff; color: #334155; padding: 4px 10px; border-radius: 999px; border: 1px solid #dbe3ff; }
+  .tiny { font-size: .82rem; color: #667085; }
+  .spin { animation: spin .8s linear 1; }
+  @keyframes spin { from{transform:rotate(0)} to{transform:rotate(360deg)} }
+  .confetti { position: fixed; inset: 0; pointer-events: none; font-size: 28px; }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <span class="emoji" id="mascot">🤖</span>
+      <div>
+        <h1>The Joke Dispenser 3000™</h1>
+        <p class="sub">Now with <strong>100% more nonsense</strong> and a button you should absolutely <em>not</em> press.</p>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="controls">
+        <button class="primary" id="tellJoke">Tell me a joke</button>
+        <button class="ghost" id="roastMe">Roast me (gently)</button>
+      </div>
+
+      <div class="display" id="output">Click a button. I dare you.</div>
+
+      <div class="meter" title="Humor Level">
+        <div id="bar"></div>
+      </div>
+      <div class="footer">
+        <span class="chip">Humor level: <span id="lvl">0%</span></span>
+        <span class="tiny">Tip: press ↑ ↑ ↓ ↓ ← → ← → B A for a surprise.</span>
+      </div>
+    </div>
+
+    <div style="height:14px"></div>
+
+    <div class="card">
+      <h3 style="margin:0 0 8px">Emergency Controls</h3>
+      <p class="tiny" style="margin:0 0 10px">For scientific reasons, do <em>not</em> press the red button.</p>
+      <button class="danger" id="dontPress">DO NOT PRESS</button>
+      <span id="pressCount" class="tiny" style="margin-left:8px">Pressed 0 times. Good restraint.</span>
+    </div>
+  </div>
+
+  <div id="confetti" class="confetti" aria-hidden="true"></div>
+
+<script>
+  const jokes = [
+    "I told my computer I needed a break — it said 'No problem, I’ll go to sleep.'",
+    "Why do programmers prefer dark mode? Because light attracts bugs.",
+    "I asked my router for a joke. It said: 404 humor not found.",
+    "Parallel lines have so much in common… it’s a shame they’ll never meet.",
+    "I would tell you a UDP joke, but you might not get it.",
+    "I tried to catch fog yesterday. Mist.",
+    "There are 10 kinds of people: those who understand binary and those who don’t.",
+    "Debugging: being the detective in a crime movie where you’re also the murderer."
+  ];
+
+  const roasts = [
+    "You have ‘it works on my machine’ energy.",
+    "Your commit messages are… bold. ‘Stuff’ is a vibe.",
+    "You write code like a magician: nobody knows how it works, including you.",
+    "Your TODOs have started a family.",
+    "Your CSS is so specific it filed for its own passport."
+  ];
+
+  const output = document.getElementById('output');
+  const bar = document.getElementById('bar');
+  const lvl = document.getElementById('lvl');
+  const mascot = document.getElementById('mascot');
+
+  function rand(arr){ return arr[Math.floor(Math.random()*arr.length)] }
+
+  function say(text){
+    output.textContent = text;
+    output.classList.remove('spin');
+    void output.offsetWidth; // reflow to restart animation
+    output.classList.add('spin');
+    bumpLevel();
+    beep(220 + Math.random()*200);
+  }
+
+  function bumpLevel(){
+    const current = parseInt(bar.style.width || '0');
+    const next = Math.min(100, current + Math.ceil(Math.random()*18));
+    bar.style.width = next + '%';
+    lvl.textContent = next + '%';
+    if(next === 100) party();
+  }
+
+  // tiny beep using Web Audio API
+  function beep(freq=440, time=0.08){
+    try{
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.type='sine'; o.frequency.value=freq;
+      g.gain.setValueAtTime(0.05, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+time);
+      o.start(); o.stop(ctx.currentTime+time);
+    }catch(e){}
+  }
+
+  // Konami code Easter egg
+  (function konami(){
+    const seq = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+    let i = 0;
+    window.addEventListener('keydown', (e)=>{
+      const key = e.key.length===1 ? e.key.toLowerCase() : e.key;
+      if(key === seq[i]) i++; else i = (key===seq[0]) ? 1 : 0;
+      if(i === seq.length){ party(); i = 0; }
+    });
+  })();
+
+  // confetti using emojis because… why not
+  function party(){
+    mascot.textContent = '🎉';
+    const wrap = document.getElementById('confetti');
+    wrap.innerHTML = '';
+    const bits = '🎉✨🎊💥🪩🥳';
+    for(let i=0;i<60;i++){
+      const s = document.createElement('span');
+      s.textContent = bits[Math.floor(Math.random()*bits.length)];
+      s.style.position='absolute';
+      s.style.left = Math.random()*100+'%';
+      s.style.top = '-10%';
+      s.style.fontSize = (18+Math.random()*18)+'px';
+      s.style.transform = `translateY(0) rotate(${Math.random()*360}deg)`;
+      s.style.transition = `transform ${2+Math.random()*1.5}s cubic-bezier(.2,.6,.2,1)`;
+      wrap.appendChild(s);
+      requestAnimationFrame(()=> {
+        s.style.transform = `translateY(120vh) rotate(${720+Math.random()*720}deg)`;
+      });
+      setTimeout(()=> s.remove(), 3500);
+    }
+    beep(880,.12); beep(660,.12); beep(990,.12);
+  }
+
+  // button handlers
+  document.getElementById('tellJoke').addEventListener('click', ()=> say(rand(jokes)));
+  document.getElementById('roastMe').addEventListener('click', ()=> say(rand(roasts)));
+
+  // The forbidden button
+  let presses = 0;
+  const dp = document.getElementById('dontPress');
+  const pc = document.getElementById('pressCount');
+  dp.addEventListener('click', ()=>{
+    presses++;
+    pc.textContent = `Pressed ${presses} ${presses===1?'time':'times'}. This is why we can’t have nice things.`;
+    const lines = [
+      "You were explicitly told not to.",
+      "Somewhere a developer just added a hotfix.",
+      "Okay, now I’m telling your manager.",
+      "Fine. Party mode unlocked. 🎉"
+    ];
+    say(lines[Math.min(presses-1, lines.length-1)]);
+    if(presses>=4) party();
+  });
+</script>
+</body>
+</html>
+cd
